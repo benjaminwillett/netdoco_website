@@ -1,18 +1,18 @@
-# /etc/systemd/system/netopty-site.service  (Linux)
+# /etc/systemd/system/netdoco-site.service  (Linux)
 [Unit]
-Description=Netopty website (waitress)
+Description=NetDoco website (waitress)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=netopty
-Group=netopty
-WorkingDirectory=/opt/netopty-site/current
-EnvironmentFile=/etc/netopty-site/site.env
+User=netdoco
+Group=netdoco
+WorkingDirectory=/opt/netdoco-site/current
+EnvironmentFile=/etc/netdoco-site/site.env
 # waitress drops X-Forwarded-* from untrusted peers: without the --trusted-proxy flags the
 # site never sees HTTPS (no HSTS) and every visitor shares one rate limit. One process only:
 # the rate limit is held in memory.
-ExecStart=/opt/netopty-site/venv/bin/waitress-serve --listen=127.0.0.1:8080 --threads=8 --ident=netopty \
+ExecStart=/opt/netdoco-site/venv/bin/waitress-serve --listen=127.0.0.1:8080 --threads=8 --ident=netdoco \
     --trusted-proxy=127.0.0.1 --trusted-proxy-headers="x-forwarded-for x-forwarded-proto x-forwarded-host" \
     --clear-untrusted-proxy-headers wsgi:app
 Restart=on-failure
@@ -23,7 +23,7 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
-ReadOnlyPaths=/opt/netopty-site
+ReadOnlyPaths=/opt/netdoco-site
 CapabilityBoundingSet=
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 

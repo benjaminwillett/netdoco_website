@@ -1,4 +1,5 @@
-"""Runs the real, unmodified Netopty engine over the synthetic evidence, in isolation.
+"""Runs the real NetDoco engine over the synthetic evidence, in isolation. The platform checkout still
+carries its working name, Netopty: the copy only has that name replaced by NetDoco in the text it prints.
 
 1. The product's code is copied from the checkout into an engine folder by an allowlist:
    Python source plus four named reference files. Customer data that the engine would
@@ -12,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -23,10 +25,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SITE_ROOT = HERE.parents[1]
-PLATFORM_SETTING = "NETOPTY_PLATFORM_ROOT"     # the Netopty platform checkout (read only)
-PYTHON_SETTING = "NETOPTY_PLATFORM_PYTHON"     # a Python with the platform's requirements
-WORK = Path(os.environ.get("NETOPTY_SYNTH_WORK") or
-            Path(os.environ.get("LOCALAPPDATA", Path.home())) / "NetoptySiteBuild" / "synthetic")
+PLATFORM_SETTING = "NETDOCO_PLATFORM_ROOT"     # the NetDoco platform checkout (read only)
+PYTHON_SETTING = "NETDOCO_PLATFORM_PYTHON"     # a Python with the platform's requirements
+WORK = Path(os.environ.get("NETDOCO_SYNTH_WORK") or
+            Path(os.environ.get("LOCALAPPDATA", Path.home())) / "NetDocoSiteBuild" / "synthetic")
 ENGINE = WORK / "engine"
 CUSTOMER = "Riverside Technology Group"
 
@@ -43,7 +45,7 @@ PLOTLY_LIBRARY = "_assets/plotly.min.js"
 REFERENCE_DATE = datetime(2026, 10, 20, 2, 0).timestamp()      # the evidence's collection date
 # Never present in the copy (checked after copying).
 FORBIDDEN = ["All_Sites", "Panorama", "known_hosts", "logs", "backups", "config", ".env", ".env.enc",
-             "*Customer_Portal_Data_Services*.csv", "*Device Schedule*", "company_logo.png", "netopty_site"]
+             "*Customer_Portal_Data_Services*.csv", "*Device Schedule*", "company_logo.png", "netdoco_site"]
 
 sys.path.insert(0, str(HERE))
 import network as N        # noqa: E402
@@ -54,10 +56,10 @@ def platform_root() -> Path:
     """The platform checkout the build reads: explicit, never a folder that happens to be nearby."""
     value = os.environ.get(PLATFORM_SETTING)
     if not value:
-        raise SystemExit(f"set {PLATFORM_SETTING} (or pass --platform) to the Netopty platform checkout")
+        raise SystemExit(f"set {PLATFORM_SETTING} (or pass --platform) to the NetDoco platform checkout")
     root = Path(value).resolve()
     if not (root / "netopty.py").is_file():
-        raise SystemExit(f"{PLATFORM_SETTING}={root}: not a Netopty platform checkout (no netopty.py)")
+        raise SystemExit(f"{PLATFORM_SETTING}={root}: not a NetDoco platform checkout (no netopty.py)")
     return root
 
 
@@ -92,8 +94,24 @@ def make_engine_copy() -> Path:
     for rel in {Path(r).parent for r in REFERENCE_FILES} - {Path(".")}:
         os.utime(ENGINE / rel, (REFERENCE_DATE, REFERENCE_DATE))
     write_plotly_library()
+    rebrand_engine_copy()
     verify_engine_copy()
     return ENGINE
+
+
+# The product is published as NetDoco. The platform checkout still uses its working name, Netopty, in report
+# text, and as a folder name in these modules, which stay as they are.
+BRAND_SKIP = {"app_paths.py", "netopty_paths.py", "netopty_testenv.py", "env_crypto.py"}
+
+
+def rebrand_engine_copy():
+    for p in ENGINE.rglob("*.py"):
+        if p.name in BRAND_SKIP:
+            continue
+        s = p.read_text(encoding="utf-8")
+        t = re.sub(r"\bNetopty\b", "NetDoco", s)
+        if t != s:
+            p.write_text(t, encoding="utf-8")
 
 
 def write_plotly_library():
@@ -119,7 +137,7 @@ def verify_engine_copy():
 
 def env() -> dict:
     # PYTHONPATH too: the engine uses the platform's own environment, and its evidence boundary refuses any other path.
-    e = {k: v for k, v in os.environ.items() if not k.startswith(("NETOPTY_", "ASBUILT_")) and k != "PYTHONPATH"}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("NETOPTY_", "NETDOCO_", "ASBUILT_")) and k != "PYTHONPATH"}
     e.update({
         "NETOPTY_ARTIFACT_ROOT": str(WORK / "artifacts"),
         # Never this machine's configuration: a customer's conventions or WAN clouds must not reach the demo.
@@ -130,8 +148,8 @@ def env() -> dict:
         "NETOPTY_WAN_EXPORT": str(WORK / "no-wan-export.csv"),     # does not exist: no WAN data
         "NETOPTY_NO_ENV_FILES": "1",
         "ASBUILT_PANORAMA": "offline",
-        "ASBUILT_LOGO": str(WORK / "netopty_logo.png"),
-        "ASBUILT_AUTHOR": "Netopty",
+        "ASBUILT_LOGO": str(WORK / "netdoco_logo.png"),
+        "ASBUILT_AUTHOR": "NetDoco",
         # The engine's explicit sample setting: the reports say on the cover, in every footer and in
         # their metadata that they are a public synthetic sample (never inferred from a name).
         "ASBUILT_PUBLICATION": "synthetic-sample",
